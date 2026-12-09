@@ -343,6 +343,84 @@ class ProfileUpdateSerializerTests(TestCase):
 
         self.assertFalse(serializer.is_valid())
 
+    def test_update_first_and_last_name(self):
+        serializer = ProfileUpdateSerializer(
+            instance=self.profile,
+            data={
+                "first_name": "Anna",
+                "last_name": "Kowalska",
+            },
+            partial=True,
+        )
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        serializer.save()
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(self.user.first_name, "Anna")
+        self.assertEqual(self.user.last_name, "Kowalska")
+
+    def test_update_birthdate_and_names_together(self):
+        birthdate = date(1990, 5, 17)
+
+        serializer = ProfileUpdateSerializer(
+            instance=self.profile,
+            data={
+                "first_name": "Anna",
+                "last_name": "Kowalska",
+                "birthdate": "1990-05-17",
+            },
+            partial=True,
+        )
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        serializer.save()
+
+        self.user.refresh_from_db()
+        self.profile.refresh_from_db()
+
+        self.assertEqual(self.user.first_name, "Anna")
+        self.assertEqual(self.user.last_name, "Kowalska")
+        self.assertEqual(self.profile.birthdate, birthdate)
+
+    def test_partial_name_update_preserves_other_name(self):
+        self.user.first_name = "Anna"
+        self.user.last_name = "Kowalska"
+        self.user.save()
+
+        serializer = ProfileUpdateSerializer(
+            instance=self.profile,
+            data={"first_name": "Maria"},
+            partial=True,
+        )
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        serializer.save()
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(self.user.first_name, "Maria")
+        self.assertEqual(self.user.last_name, "Kowalska")
+
+    def test_empty_names_are_allowed(self):
+        serializer = ProfileUpdateSerializer(
+            instance=self.profile,
+            data={
+                "first_name": "",
+                "last_name": "",
+            },
+            partial=True,
+        )
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        serializer.save()
+
+        self.user.refresh_from_db()
+
+        self.assertEqual(self.user.first_name, "")
+        self.assertEqual(self.user.last_name, "")
+
 
 class UserStreakSerializerTests(TestCase):
     def setUp(self):

@@ -1,5 +1,6 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from PIL import Image
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
@@ -124,9 +125,20 @@ class ProfileSerializer(serializers.ModelSerializer):
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
+    first_name = serializers.CharField(
+        source="user.first_name",
+        required=False,
+        allow_blank=True,
+    )
+    last_name = serializers.CharField(
+        source="user.last_name",
+        required=False,
+        allow_blank=True,
+    )
+
     class Meta:
         model = Profile
-        fields = ["photo", "birthdate"]
+        fields = ["photo", "birthdate", "first_name", "last_name"]
 
     def validate_photo(self, value):
         allowed_types = ["image/jpeg", "image/png"]
@@ -140,7 +152,24 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 
         return value
 
+    @transaction.atomic
     def update(self, instance, validated_data):
+        user_data = validated_data.pop("user", {})
+
+        user = instance.user
+        user_fields_to_update = []
+
+        if "first_name" in user_data:
+            user.first_name = user_data["first_name"]
+            user_fields_to_update.append("first_name")
+
+        if "last_name" in user_data:
+            user.last_name = user_data["last_name"]
+            user_fields_to_update.append("last_name")
+
+        if user_fields_to_update:
+            user.save(update_fields=user_fields_to_update)
+
         new_photo = validated_data.get("photo")
         if new_photo and instance.photo:
             instance.photo.delete(save=False)
